@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cube caméra réactif</title>
+  <style>
+    :root {
+      --left-eye-open: 1;
+      --right-eye-open: 1;
+      --jaw-open: 0.06;
+      --smile: 0.1;
+      --look-x: 0;
+      --look-y: 0;
+      --brow-lift: 0;
+      --head-x: 0;
+      --head-y: 0;
+      --tracking: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #f4f7fb;
+      background:
+        radial-gradient(circle at top, rgba(91, 160, 255, 0.28), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(139, 92, 246, 0.18), transparent 25%),
+        linear-gradient(180deg, #08111f 0%, #0c1830 50%, #070c16 100%);
+      overflow: hidden;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      position: relative;
+    }
+
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: min(360px, calc(100vw - 36px));
+    }
+
+    .panel {
+      backdrop-filter: blur(12px);
+      background: rgba(6, 14, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel h1 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .panel p {
+      margin: 0;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: rgba(240, 245, 255, 0.84);
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #f59e0b;
+      box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.14);
+      transition: background 180ms ease, box-shadow 180ms ease;
+      flex: 0 0 auto;
+    }
+
+    .dot.active {
+      background: #22c55e;
+      box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.14);
+    }
+
+    .camera-preview {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: min(260px, 34vw);
+      aspect-ratio: 16 / 10;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34);
+      z-index: 20;
+    }
+
+    .camera-preview video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+      background: #02060d;
+    }
+
+    .camera-label {
+      position: absolute;
+      inset: auto 10px 10px auto;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(4, 8, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .stage {
+      perspective: 1400px;
+      perspective-origin: 50% calc(50% - 30px);
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    .cube-wrap {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 34px 60px rgba(0, 0, 0, 0.42));
+    }
+
+    .shadow {
+      position: absolute;
+      bottom: -30px;
+      width: 230px;
+      height: 56px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(2, 6, 23, 0.5) 0%, rgba(2, 6, 23, 0.1) 60%, transparent 100%);
+      transform: translateZ(-180px) scale(1.1);
+      filter: blur(16px);
+    }
+
+    .cube {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      transform-style: preserve-3d;
+      animation: floaty 4.8s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    @keyframes floaty {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+
+    .face-plane {
+      position: absolute;
+      inset: 0;
+      border-radius: 28px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.06) 28%, transparent 29%),
+        linear-gradient(180deg, #5aa7ff 0%, #3386ff 44%, #2054ff 100%);
+      box-shadow:
+        inset 0 18px 28px rgba(255, 255, 255, 0.18),
+        inset 0 -20px 30px rgba(1, 18, 74, 0.26),
+        0 6px 24px rgba(19, 66, 194, 0.25);
+      backface-visibility: hidden;
+    }
+
+    .front {
+      transform: translateZ(130px);
+      overflow: hidden;
+    }
+
+    .front::before {
+      content: "";
+      position: absolute;
+      inset: auto -30px -80px auto;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.2), transparent 70%);
+      pointer-events: none;
+    }
+
+    .back {
+      transform: rotateY(180deg) translateZ(130px);
+      background:
+        linear-gradient(180deg, #4d82ff 0%, #2449db 100%);
+    }
+
+    .right {
+      transform: rotateY(90deg) translateZ(130px);
+      background:
+        linear-gradient(180deg, #2f66ef 0%, #1734a7 100%);
+    }
+
+    .left {
+      transform: rotateY(-90deg) translateZ(130px);
+      background:
+        linear-gradient(180deg, #6aa2ff 0%, #2958e9 100%);
+    }
+
+    .top {
+      transform: rotateX(90deg) translateZ(130px);
+      background:
+        linear-gradient(180deg, #7bb8ff 0%, #3f7dff 100%);
+    }
+
+    .bottom {
+      transform: rotateX(-90deg) translateZ(130px);
+      background:
+        linear-gradient(180deg, #2043c5 0%, #11246b 100%);
+    }
+
+    .brows {
+      position: absolute;
+      top: 58px;
+      left: 50%;
+      width: 174px;
+      transform: translateX(-50%);
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .brow {
+      width: 58px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(5, 18, 40, 0.78);
+      box-shadow: 0 2px 0 rgba(255, 255, 255, 0.08) inset;
+    }
+
+    .brow.left {
+      transform: translateY(calc(var(--brow-lift) * -16px)) rotate(calc(var(--head-x) * -9deg));
+    }
+
+    .brow.right {
+      transform: translateY(calc(var(--brow-lift) * -16px)) rotate(calc(var(--head-x) * 9deg));
+    }
+
+    .eyes {
+      position: absolute;
+      top: 88px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 34px;
+      pointer-events: none;
+    }
+
+    .eye {
+      width: 62px;
+      height: 48px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff 0%, #dbeafe 100%);
+      border: 4px solid rgba(9, 23, 54, 0.9);
+      position: relative;
+      overflow: hidden;
+      box-shadow:
+        inset 0 8px 12px rgba(255, 255, 255, 0.55),
+        inset 0 -4px 10px rgba(8, 30, 89, 0.18);
+    }
+
+    .eye.left {
+      transform: scaleY(max(0.06, var(--left-eye-open)));
+    }
+
+    .eye.right {
+      transform: scaleY(max(0.06, var(--right-eye-open)));
+    }
+
+    .pupil {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #8cc8ff 0%, #1c2f61 38%, #090d16 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(
+          calc(-50% + var(--look-x) * 8px),
+          calc(-50% + var(--look-y) * -8px)
+        );
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.1);
+    }
+
+    .pupil::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      top: 4px;
+      left: 4px;
+      background: rgba(255, 255, 255, 0.95);
+    }
+
+    .mouth {
+      position: absolute;
+      left: 50%;
+      bottom: 54px;
+      width: calc(74px + (var(--smile) * 44px));
+      height: calc(10px + (var(--jaw-open) * 78px));
+      transform: translateX(-50%);
+      border: 4px solid rgba(8, 18, 43, 0.96);
+      border-radius: calc(16px + (var(--smile) * 22px)) calc(16px + (var(--smile) * 22px)) calc(42px + (var(--jaw-open) * 24px)) calc(42px + (var(--jaw-open) * 24px));
+      background: linear-gradient(180deg, #0b1020 0%, #17172a 100%);
+      overflow: hidden;
+      box-shadow:
+        inset 0 10px 18px rgba(255, 255, 255, 0.04),
+        inset 0 -12px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .mouth::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 72%;
+      height: calc(8px + (var(--jaw-open) * 28px));
+      transform: translateX(-50%);
+      border-radius: 999px 999px 26px 26px;
+      background: linear-gradient(180deg, #ff7aa7 0%, #ec4899 100%);
+      opacity: calc(0.35 + (var(--jaw-open) * 0.65));
+    }
+
+    .mouth::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 100%;
+      height: 10px;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.07);
+      opacity: calc(0.25 + var(--smile) * 0.55);
+    }
+
+    .cheek {
+      position: absolute;
+      width: 28px;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 155, 194, 0.38);
+      filter: blur(1.5px);
+      top: 154px;
+      opacity: calc(0.1 + var(--smile) * 0.9);
+    }
+
+    .cheek.left {
+      left: 46px;
+      transform: rotate(-14deg);
+    }
+
+    .cheek.right {
+      right: 46px;
+      transform: rotate(14deg);
+    }
+
+    .tracking-ring {
+      position: absolute;
+      inset: -18px;
+      border-radius: 40px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow:
+        0 0 0 1px rgba(34, 197, 94, calc(var(--tracking) * 0.14)),
+        0 0 50px rgba(34, 197, 94, calc(var(--tracking) * 0.18));
+      pointer-events: none;
+    }
+
+    .floor-grid {
+      position: fixed;
+      inset: auto 0 -10vh 0;
+      height: 45vh;
+      background:
+        linear-gradient(rgba(147, 197, 253, 0.11) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(147, 197, 253, 0.11) 1px, transparent 1px);
+      background-size: 44px 44px;
+      transform: perspective(700px) rotateX(72deg);
+      transform-origin: bottom center;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.96), transparent 80%);
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    @media (max-width: 700px) {
+      .cube-wrap {
+        transform: scale(0.82);
+      }
+
+      .camera-preview {
+        width: min(180px, 42vw);
+      }
+
+      .hud {
+        max-width: calc(100vw - 24px);
+        top: 12px;
+        left: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hud">
+      <div class="panel">
+        <h1>Cube facial interactif</h1>
+        <p>Autorise la caméra, puis cligne des yeux, souris, ouvre la bouche et regarde dans différentes directions.</p>
+      </div>
+
+      <div class="panel status-row">
+        <div class="dot" id="statusDot"></div>
+        <p id="statusText">Initialisation…</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="cube-wrap">
+        <div class="shadow"></div>
+        <div class="cube" id="cube">
+          <div class="tracking-ring"></div>
+          <div class="face-plane front">
+            <div class="brows">
+              <div class="brow left"></div>
+              <div class="brow right"></div>
+            </div>
+            <div class="eyes">
+              <div class="eye left">
+                <div class="pupil"></div>
+              </div>
+              <div class="eye right">
+                <div class="pupil"></div>
+              </div>
+            </div>
+            <div class="cheek left"></div>
+            <div class="cheek right"></div>
+            <div class="mouth"></div>
+          </div>
+          <div class="face-plane back"></div>
+          <div class="face-plane right"></div>
+          <div class="face-plane left"></div>
+          <div class="face-plane top"></div>
+          <div class="face-plane bottom"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="camera-preview panel">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="camera-label">Caméra</div>
+    </div>
+
+    <div class="floor-grid"></div>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest";
+
+    const video = document.getElementById("video");
+    const cube = document.getElementById("cube");
+    const statusText = document.getElementById("statusText");
+    const statusDot = document.getElementById("statusDot");
+    const root = document.documentElement;
+
+    let faceLandmarker = null;
+    let lastVideoTime = -1;
+
+    const target = {
+      leftEye: 1,
+      rightEye: 1,
+      jaw: 0.06,
+      smile: 0.08,
+      brow: 0,
+      lookX: 0,
+      lookY: 0,
+      headX: 0,
+      headY: 0,
+      tracking: 0
+    };
+
+    const current = { ...target };
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function smooth(key, amount = 0.18) {
+      current[key] += (target[key] - current[key]) * amount;
+    }
+
+    function setStatus(text, active = false) {
+      statusText.textContent = text;
+      statusDot.classList.toggle("active", active);
+    }
+
+    function mapBlendshapes(categories) {
+      const map = new Map();
+      for (const item of categories || []) {
+        map.set(item.categoryName, item.score);
+      }
+      return map;
+    }
+
+    function score(map, name) {
+      return map.get(name) ?? 0;
+    }
+
+    function resetTargetToIdle() {
+      target.leftEye = 1;
+      target.rightEye = 1;
+      target.jaw = 0.05;
+      target.smile = 0.08;
+      target.brow = 0;
+      target.lookX = 0;
+      target.lookY = 0;
+      target.headX = 0;
+      target.headY = 0;
+      target.tracking = 0;
+    }
+
+    function updateAvatar(result) {
+      const landmarks = result?.faceLandmarks?.[0];
+      const blendshapes = result?.faceBlendshapes?.[0]?.categories;
+
+      if (!landmarks || !blendshapes) {
+        resetTargetToIdle();
+        setStatus("Aucun visage détecté…", false);
+        return;
+      }
+
+      const bs = mapBlendshapes(blendshapes);
+
+      const leftBlink = score(bs, "eyeBlinkLeft");
+      const rightBlink = score(bs, "eyeBlinkRight");
+      const jawOpen = score(bs, "jawOpen");
+      const smile = (score(bs, "mouthSmileLeft") + score(bs, "mouthSmileRight")) / 2;
+      const browLift = clamp(
+        score(bs, "browInnerUp") + ((score(bs, "browOuterUpLeft") + score(bs, "browOuterUpRight")) * 0.5) - ((score(bs, "browDownLeft") + score(bs, "browDownRight")) * 0.35),
+        0,
+        1
+      );
+
+      const lookX = clamp(
+        ((score(bs, "eyeLookOutLeft") - score(bs, "eyeLookInLeft")) + (score(bs, "eyeLookInRight") - score(bs, "eyeLookOutRight"))) * 1.3,
+        -1,
+        1
+      );
+
+      const lookY = clamp(
+        ((score(bs, "eyeLookUpLeft") + score(bs, "eyeLookUpRight")) - (score(bs, "eyeLookDownLeft") + score(bs, "eyeLookDownRight"))) * 1.1,
+        -1,
+        1
+      );
+
+      const nose = landmarks[1];
+      const faceLeft = landmarks[234];
+      const faceRight = landmarks[454];
+      const leftEyeCorner = landmarks[33];
+      const rightEyeCorner = landmarks[263];
+      const upperLip = landmarks[13];
+      const lowerLip = landmarks[14];
+
+      const faceWidth = Math.max(0.001, Math.abs(faceRight.x - faceLeft.x));
+      const faceCenterX = (faceLeft.x + faceRight.x) / 2;
+      const yaw = clamp(((nose.x - faceCenterX) / faceWidth) * 3.1, -1, 1);
+
+      const eyeLineY = (leftEyeCorner.y + rightEyeCorner.y) / 2;
+      const mouthLineY = (upperLip.y + lowerLip.y) / 2;
+      const centerY = (eyeLineY + mouthLineY) / 2;
+      const faceHeightRef = Math.max(0.001, mouthLineY - eyeLineY);
+      const pitch = clamp(((nose.y - centerY) / faceHeightRef) * 2.6, -1, 1);
+
+      target.leftEye = clamp(1 - leftBlink * 1.4, 0, 1);
+      target.rightEye = clamp(1 - rightBlink * 1.4, 0, 1);
+      target.jaw = clamp(jawOpen * 1.25, 0, 1);
+      target.smile = clamp(smile * 1.4, 0, 1);
+      target.brow = browLift;
+      target.lookX = lookX;
+      target.lookY = lookY;
+      target.headX = yaw;
+      target.headY = pitch;
+      target.tracking = 1;
+
+      setStatus("Visage détecté : le cube te suit.", true);
+    }
+
+    function renderCube() {
+      smooth("leftEye", 0.28);
+      smooth("rightEye", 0.28);
+      smooth("jaw", 0.2);
+      smooth("smile", 0.18);
+      smooth("brow", 0.16);
+      smooth("lookX", 0.2);
+      smooth("lookY", 0.2);
+      smooth("headX", 0.14);
+      smooth("headY", 0.14);
+      smooth("tracking", 0.1);
+
+      root.style.setProperty("--left-eye-open", (0.06 + current.leftEye * 0.94).toFixed(3));
+      root.style.setProperty("--right-eye-open", (0.06 + current.rightEye * 0.94).toFixed(3));
+      root.style.setProperty("--jaw-open", current.jaw.toFixed(3));
+      root.style.setProperty("--smile", current.smile.toFixed(3));
+      root.style.setProperty("--brow-lift", current.brow.toFixed(3));
+      root.style.setProperty("--look-x", current.lookX.toFixed(3));
+      root.style.setProperty("--look-y", current.lookY.toFixed(3));
+      root.style.setProperty("--head-x", current.headX.toFixed(3));
+      root.style.setProperty("--head-y", current.headY.toFixed(3));
+      root.style.setProperty("--tracking", current.tracking.toFixed(3));
+
+      const rotateY = current.headX * 18;
+      const rotateX = -8 - current.headY * 14;
+      const rotateZ = current.lookX * 1.8;
+      const scale = 1 + current.tracking * 0.02;
+
+      cube.style.transform = `translateY(${Math.sin(Date.now() / 540) * -6}px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    }
+
+    async function setupCamera() {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        throw new Error("La caméra du navigateur a besoin d'un contexte sécurisé (HTTPS ou localhost).");
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
+
+      video.srcObject = stream;
+      await video.play();
+    }
+
+    async function setupLandmarker() {
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+      );
+
+      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numFaces: 1,
+        outputFaceBlendshapes: true
+      });
+    }
+
+    function detectLoop() {
+      if (faceLandmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        const result = faceLandmarker.detectForVideo(video, performance.now());
+        updateAvatar(result);
+        lastVideoTime = video.currentTime;
+      }
+
+      renderCube();
+      requestAnimationFrame(detectLoop);
+    }
+
+    async function init() {
+      setStatus("Demande d'accès à la caméra…", false);
+
+      try {
+        await setupCamera();
+        setStatus("Chargement de la détection faciale…", false);
+        await setupLandmarker();
+        setStatus("Prêt. Regarde la caméra.", true);
+        detectLoop();
+      } catch (error) {
+        console.error(error);
+        resetTargetToIdle();
+        renderCube();
+        const message = error instanceof Error ? error.message : "Impossible d'initialiser la caméra ou la détection faciale.";
+        setStatus(message, false);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
