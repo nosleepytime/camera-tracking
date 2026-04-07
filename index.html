@@ -3,43 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cube caméra réactif</title>
+  <title>Anime Face Sync Avatar</title>
   <style>
     :root {
-      --left-eye-open: 1;
-      --right-eye-open: 1;
-      --jaw-open: 0.06;
-      --smile: 0.1;
-      --look-x: 0;
-      --look-y: 0;
-      --brow-lift: 0;
-      --head-x: 0;
-      --head-y: 0;
-      --tracking: 0;
+      --ui-glow: rgba(96, 165, 250, 0.28);
     }
 
     * {
       box-sizing: border-box;
     }
 
-    body {
+    html, body {
       margin: 0;
-      min-height: 100vh;
-      font-family: Arial, Helvetica, sans-serif;
-      color: #f4f7fb;
+      min-height: 100%;
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      color: #edf4ff;
       background:
-        radial-gradient(circle at top, rgba(91, 160, 255, 0.28), transparent 35%),
-        radial-gradient(circle at bottom right, rgba(139, 92, 246, 0.18), transparent 25%),
-        linear-gradient(180deg, #08111f 0%, #0c1830 50%, #070c16 100%);
+        radial-gradient(circle at top, rgba(96, 165, 250, 0.18), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(244, 114, 182, 0.12), transparent 26%),
+        linear-gradient(180deg, #060b14 0%, #091220 45%, #050912 100%);
       overflow: hidden;
     }
 
     .app {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
       position: relative;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.95;
+    }
+
+    .grid {
+      position: fixed;
+      inset: auto 0 -18vh 0;
+      height: 54vh;
+      background:
+        linear-gradient(rgba(147, 197, 253, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(147, 197, 253, 0.12) 1px, transparent 1px);
+      background-size: 46px 46px;
+      transform: perspective(840px) rotateX(74deg);
+      transform-origin: bottom center;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.95), transparent 88%);
+      opacity: 0.52;
+      pointer-events: none;
     }
 
     .hud {
@@ -50,35 +63,74 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      max-width: min(360px, calc(100vw - 36px));
+      max-width: min(420px, calc(100vw - 36px));
     }
 
     .panel {
-      backdrop-filter: blur(12px);
-      background: rgba(6, 14, 28, 0.72);
+      background: rgba(7, 15, 28, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 18px;
+      border-radius: 22px;
       padding: 14px 16px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      box-shadow:
+        0 16px 38px rgba(0, 0, 0, 0.34),
+        inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(14px);
     }
 
-    .panel h1 {
-      margin: 0 0 8px;
-      font-size: 1rem;
-      font-weight: 700;
-    }
-
-    .panel p {
-      margin: 0;
-      font-size: 0.92rem;
-      line-height: 1.45;
-      color: rgba(240, 245, 255, 0.84);
-    }
-
-    .status-row {
+    .title {
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .title p,
+    .status p,
+    .chips span,
+    .panel small {
+      margin: 0;
+      color: rgba(232, 240, 255, 0.82);
+    }
+
+    .title small {
+      display: block;
+      margin-top: 6px;
+      line-height: 1.45;
+      font-size: 0.9rem;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.82rem;
+      line-height: 1;
+    }
+
+    .chip.active {
+      background: rgba(96, 165, 250, 0.18);
+      border-color: rgba(96, 165, 250, 0.38);
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.1) inset;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
 
     .dot {
@@ -86,408 +138,472 @@
       height: 12px;
       border-radius: 999px;
       background: #f59e0b;
-      box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.14);
-      transition: background 180ms ease, box-shadow 180ms ease;
+      box-shadow: 0 0 0 7px rgba(245, 158, 11, 0.12);
       flex: 0 0 auto;
+      transition: 180ms ease;
     }
 
     .dot.active {
       background: #22c55e;
-      box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.14);
+      box-shadow: 0 0 0 7px rgba(34, 197, 94, 0.14);
     }
 
-    .camera-preview {
+    .status-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .status strong {
+      font-size: 0.95rem;
+    }
+
+    .status p {
+      font-size: 0.88rem;
+      line-height: 1.3;
+    }
+
+    .meters {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .meter-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 54px;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.84rem;
+      color: rgba(232, 240, 255, 0.84);
+    }
+
+    .bar {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar > div {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #60a5fa, #818cf8, #f472b6);
+      box-shadow: 0 0 18px rgba(96, 165, 250, 0.42);
+      transition: width 110ms linear;
+    }
+
+    .preview {
       position: fixed;
       right: 18px;
       bottom: 18px;
-      width: min(260px, 34vw);
+      width: min(290px, 34vw);
       aspect-ratio: 16 / 10;
-      border-radius: 22px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.06);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34);
       z-index: 20;
+      border-radius: 24px;
+      background: rgba(6, 12, 24, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.36);
+      backdrop-filter: blur(12px);
     }
 
-    .camera-preview video {
+    .preview video {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transform: scaleX(-1);
       display: block;
-      background: #02060d;
+      transform: scaleX(-1);
+      background: #01050b;
     }
 
-    .camera-label {
+    .preview .label {
       position: absolute;
-      inset: auto 10px 10px auto;
-      padding: 6px 10px;
-      border-radius: 999px;
-      background: rgba(4, 8, 18, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      left: 12px;
+      bottom: 12px;
       font-size: 0.78rem;
-      color: rgba(255, 255, 255, 0.92);
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(3, 8, 20, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    .stage {
-      perspective: 1400px;
-      perspective-origin: 50% calc(50% - 30px);
-      display: grid;
-      place-items: center;
-      width: 100%;
+    .scene {
+      position: relative;
+      z-index: 10;
       min-height: 100vh;
-    }
-
-    .cube-wrap {
-      position: relative;
-      width: 300px;
-      height: 300px;
       display: grid;
       place-items: center;
-      filter: drop-shadow(0 34px 60px rgba(0, 0, 0, 0.42));
+      padding: 40px 20px 72px;
     }
 
-    .shadow {
-      position: absolute;
-      bottom: -30px;
-      width: 230px;
-      height: 56px;
-      border-radius: 999px;
-      background: radial-gradient(circle, rgba(2, 6, 23, 0.5) 0%, rgba(2, 6, 23, 0.1) 60%, transparent 100%);
-      transform: translateZ(-180px) scale(1.1);
-      filter: blur(16px);
-    }
-
-    .cube {
+    .avatar-shell {
       position: relative;
-      width: 260px;
-      height: 260px;
-      transform-style: preserve-3d;
-      animation: floaty 4.8s ease-in-out infinite;
-      will-change: transform;
+      width: min(760px, 82vw);
+      aspect-ratio: 3 / 4;
+      display: grid;
+      place-items: center;
     }
 
-    @keyframes floaty {
-      0%, 100% {
-        transform: translateY(0px);
-      }
-      50% {
-        transform: translateY(-10px);
-      }
-    }
-
-    .face-plane {
+    .avatar-glow {
       position: absolute;
-      inset: 0;
-      border-radius: 28px;
-      border: 2px solid rgba(255, 255, 255, 0.16);
-      background:
-        linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.06) 28%, transparent 29%),
-        linear-gradient(180deg, #5aa7ff 0%, #3386ff 44%, #2054ff 100%);
-      box-shadow:
-        inset 0 18px 28px rgba(255, 255, 255, 0.18),
-        inset 0 -20px 30px rgba(1, 18, 74, 0.26),
-        0 6px 24px rgba(19, 66, 194, 0.25);
-      backface-visibility: hidden;
-    }
-
-    .front {
-      transform: translateZ(130px);
-      overflow: hidden;
-    }
-
-    .front::before {
-      content: "";
-      position: absolute;
-      inset: auto -30px -80px auto;
-      width: 180px;
-      height: 180px;
+      width: 74%;
+      aspect-ratio: 1;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.2), transparent 70%);
+      background:
+        radial-gradient(circle, rgba(96, 165, 250, 0.34) 0%, rgba(96, 165, 250, 0.1) 35%, transparent 68%);
+      filter: blur(24px);
+      opacity: 0.8;
+      transform: translateY(-8%);
       pointer-events: none;
     }
 
-    .back {
-      transform: rotateY(180deg) translateZ(130px);
-      background:
-        linear-gradient(180deg, #4d82ff 0%, #2449db 100%);
-    }
-
-    .right {
-      transform: rotateY(90deg) translateZ(130px);
-      background:
-        linear-gradient(180deg, #2f66ef 0%, #1734a7 100%);
-    }
-
-    .left {
-      transform: rotateY(-90deg) translateZ(130px);
-      background:
-        linear-gradient(180deg, #6aa2ff 0%, #2958e9 100%);
-    }
-
-    .top {
-      transform: rotateX(90deg) translateZ(130px);
-      background:
-        linear-gradient(180deg, #7bb8ff 0%, #3f7dff 100%);
-    }
-
-    .bottom {
-      transform: rotateX(-90deg) translateZ(130px);
-      background:
-        linear-gradient(180deg, #2043c5 0%, #11246b 100%);
-    }
-
-    .brows {
+    .platform {
       position: absolute;
-      top: 58px;
-      left: 50%;
-      width: 174px;
-      transform: translateX(-50%);
-      display: flex;
-      justify-content: space-between;
+      bottom: 4.5%;
+      width: 50%;
+      height: 7%;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(96, 165, 250, 0.36) 0%, rgba(96, 165, 250, 0.14) 52%, rgba(96, 165, 250, 0.03) 70%, transparent 80%);
+      filter: blur(2px);
       pointer-events: none;
     }
 
-    .brow {
-      width: 58px;
-      height: 10px;
-      border-radius: 999px;
-      background: rgba(5, 18, 40, 0.78);
-      box-shadow: 0 2px 0 rgba(255, 255, 255, 0.08) inset;
-    }
-
-    .brow.left {
-      transform: translateY(calc(var(--brow-lift) * -16px)) rotate(calc(var(--head-x) * -9deg));
-    }
-
-    .brow.right {
-      transform: translateY(calc(var(--brow-lift) * -16px)) rotate(calc(var(--head-x) * 9deg));
-    }
-
-    .eyes {
-      position: absolute;
-      top: 88px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 34px;
-      pointer-events: none;
-    }
-
-    .eye {
-      width: 62px;
-      height: 48px;
-      border-radius: 999px;
-      background: linear-gradient(180deg, #ffffff 0%, #dbeafe 100%);
-      border: 4px solid rgba(9, 23, 54, 0.9);
-      position: relative;
-      overflow: hidden;
-      box-shadow:
-        inset 0 8px 12px rgba(255, 255, 255, 0.55),
-        inset 0 -4px 10px rgba(8, 30, 89, 0.18);
-    }
-
-    .eye.left {
-      transform: scaleY(max(0.06, var(--left-eye-open)));
-    }
-
-    .eye.right {
-      transform: scaleY(max(0.06, var(--right-eye-open)));
-    }
-
-    .pupil {
-      position: absolute;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #8cc8ff 0%, #1c2f61 38%, #090d16 70%);
-      top: 50%;
-      left: 50%;
-      transform: translate(
-          calc(-50% + var(--look-x) * 8px),
-          calc(-50% + var(--look-y) * -8px)
-        );
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.1);
-    }
-
-    .pupil::after {
-      content: "";
-      position: absolute;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      top: 4px;
-      left: 4px;
-      background: rgba(255, 255, 255, 0.95);
-    }
-
-    .mouth {
-      position: absolute;
-      left: 50%;
-      bottom: 54px;
-      width: calc(74px + (var(--smile) * 44px));
-      height: calc(10px + (var(--jaw-open) * 78px));
-      transform: translateX(-50%);
-      border: 4px solid rgba(8, 18, 43, 0.96);
-      border-radius: calc(16px + (var(--smile) * 22px)) calc(16px + (var(--smile) * 22px)) calc(42px + (var(--jaw-open) * 24px)) calc(42px + (var(--jaw-open) * 24px));
-      background: linear-gradient(180deg, #0b1020 0%, #17172a 100%);
-      overflow: hidden;
-      box-shadow:
-        inset 0 10px 18px rgba(255, 255, 255, 0.04),
-        inset 0 -12px 18px rgba(0, 0, 0, 0.25);
-    }
-
-    .mouth::before {
-      content: "";
-      position: absolute;
-      left: 50%;
-      bottom: 0;
-      width: 72%;
-      height: calc(8px + (var(--jaw-open) * 28px));
-      transform: translateX(-50%);
-      border-radius: 999px 999px 26px 26px;
-      background: linear-gradient(180deg, #ff7aa7 0%, #ec4899 100%);
-      opacity: calc(0.35 + (var(--jaw-open) * 0.65));
-    }
-
-    .mouth::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      top: 0;
+    svg {
       width: 100%;
-      height: 10px;
-      transform: translateX(-50%);
-      background: rgba(255, 255, 255, 0.07);
-      opacity: calc(0.25 + var(--smile) * 0.55);
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 28px 60px rgba(0, 0, 0, 0.45));
     }
 
-    .cheek {
-      position: absolute;
-      width: 28px;
-      height: 16px;
-      border-radius: 999px;
-      background: rgba(255, 155, 194, 0.38);
-      filter: blur(1.5px);
-      top: 154px;
-      opacity: calc(0.1 + var(--smile) * 0.9);
-    }
-
-    .cheek.left {
-      left: 46px;
-      transform: rotate(-14deg);
-    }
-
-    .cheek.right {
-      right: 46px;
-      transform: rotate(14deg);
-    }
-
-    .tracking-ring {
-      position: absolute;
-      inset: -18px;
-      border-radius: 40px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow:
-        0 0 0 1px rgba(34, 197, 94, calc(var(--tracking) * 0.14)),
-        0 0 50px rgba(34, 197, 94, calc(var(--tracking) * 0.18));
-      pointer-events: none;
-    }
-
-    .floor-grid {
-      position: fixed;
-      inset: auto 0 -10vh 0;
-      height: 45vh;
-      background:
-        linear-gradient(rgba(147, 197, 253, 0.11) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(147, 197, 253, 0.11) 1px, transparent 1px);
-      background-size: 44px 44px;
-      transform: perspective(700px) rotateX(72deg);
-      transform-origin: bottom center;
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0.96), transparent 80%);
-      opacity: 0.55;
-      pointer-events: none;
-    }
-
-    @media (max-width: 700px) {
-      .cube-wrap {
-        transform: scale(0.82);
-      }
-
-      .camera-preview {
-        width: min(180px, 42vw);
-      }
-
+    @media (max-width: 800px) {
       .hud {
-        max-width: calc(100vw - 24px);
         top: 12px;
         left: 12px;
+        max-width: calc(100vw - 24px);
+      }
+
+      .preview {
+        width: min(190px, 46vw);
+        right: 12px;
+        bottom: 12px;
+      }
+
+      .avatar-shell {
+        width: min(860px, 98vw);
       }
     }
   </style>
 </head>
 <body>
   <div class="app">
+    <canvas id="fxCanvas"></canvas>
+    <div class="grid"></div>
+
     <div class="hud">
-      <div class="panel">
-        <h1>Cube facial interactif</h1>
-        <p>Autorise la caméra, puis cligne des yeux, souris, ouvre la bouche et regarde dans différentes directions.</p>
-      </div>
-
-      <div class="panel status-row">
-        <div class="dot" id="statusDot"></div>
-        <p id="statusText">Initialisation…</p>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="cube-wrap">
-        <div class="shadow"></div>
-        <div class="cube" id="cube">
-          <div class="tracking-ring"></div>
-          <div class="face-plane front">
-            <div class="brows">
-              <div class="brow left"></div>
-              <div class="brow right"></div>
-            </div>
-            <div class="eyes">
-              <div class="eye left">
-                <div class="pupil"></div>
-              </div>
-              <div class="eye right">
-                <div class="pupil"></div>
-              </div>
-            </div>
-            <div class="cheek left"></div>
-            <div class="cheek right"></div>
-            <div class="mouth"></div>
+      <div class="panel title">
+        <div>
+          <h1>Anime face-sync avatar</h1>
+          <small>Version full body plus complète : tête, yeux, bouche, regard, cheveux, bras, énergie, expression et fond animé synchronisés à la caméra.</small>
+          <div class="chips">
+            <span class="chip active" id="emotionChip">Émotion : attente</span>
+            <span class="chip" id="modeChip">Mode : tracking</span>
           </div>
-          <div class="face-plane back"></div>
-          <div class="face-plane right"></div>
-          <div class="face-plane left"></div>
-          <div class="face-plane top"></div>
-          <div class="face-plane bottom"></div>
+        </div>
+      </div>
+
+      <div class="panel status">
+        <div class="dot" id="statusDot"></div>
+        <div class="status-lines">
+          <strong id="statusStrong">Initialisation…</strong>
+          <p id="statusText">Demande de caméra et chargement du suivi facial.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="meters">
+          <div class="meter-row">
+            <span>Tracking</span>
+            <div class="bar"><div id="trackingBar"></div></div>
+            <span id="trackingValue">0%</span>
+          </div>
+          <div class="meter-row">
+            <span>Sourire</span>
+            <div class="bar"><div id="smileBar"></div></div>
+            <span id="smileValue">0%</span>
+          </div>
+          <div class="meter-row">
+            <span>Bouche</span>
+            <div class="bar"><div id="jawBar"></div></div>
+            <span id="jawValue">0%</span>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="camera-preview panel">
-      <video id="video" playsinline autoplay muted></video>
-      <div class="camera-label">Caméra</div>
+    <div class="scene">
+      <div class="avatar-shell">
+        <div class="avatar-glow" id="avatarGlow"></div>
+        <div class="platform" id="platform"></div>
+
+        <svg id="avatarSvg" viewBox="0 0 900 1200" aria-hidden="true">
+          <defs>
+            <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7dd3fc" />
+              <stop offset="55%" stop-color="#60a5fa" />
+              <stop offset="100%" stop-color="#3b82f6" />
+            </linearGradient>
+            <linearGradient id="hairDark" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#2856d9" />
+              <stop offset="100%" stop-color="#132a78" />
+            </linearGradient>
+            <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffe8df" />
+              <stop offset="100%" stop-color="#ffd3c3" />
+            </linearGradient>
+            <linearGradient id="coatGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e8ecff" />
+              <stop offset="100%" stop-color="#c9d3ff" />
+            </linearGradient>
+            <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#8b5cf6" />
+              <stop offset="100%" stop-color="#ec4899" />
+            </linearGradient>
+            <linearGradient id="bootGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1f2a52" />
+              <stop offset="100%" stop-color="#0d1223" />
+            </linearGradient>
+            <radialGradient id="eyeGrad" cx="35%" cy="35%" r="70%">
+              <stop offset="0%" stop-color="#9fe8ff" />
+              <stop offset="45%" stop-color="#4f7bff" />
+              <stop offset="100%" stop-color="#142047" />
+            </radialGradient>
+            <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(255,255,255,0.9)" />
+              <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+            </radialGradient>
+            <clipPath id="leftEyeClip">
+              <ellipse cx="392" cy="362" rx="42" ry="28" />
+            </clipPath>
+            <clipPath id="rightEyeClip">
+              <ellipse cx="508" cy="362" rx="42" ry="28" />
+            </clipPath>
+          </defs>
+
+          <g id="ringsGroup" opacity="0.85">
+            <ellipse id="ring1" cx="450" cy="602" rx="270" ry="86" fill="none" stroke="rgba(96,165,250,0.36)" stroke-width="4" />
+            <ellipse id="ring2" cx="450" cy="602" rx="226" ry="62" fill="none" stroke="rgba(129,140,248,0.28)" stroke-width="3" />
+            <ellipse id="ring3" cx="450" cy="602" rx="178" ry="40" fill="none" stroke="rgba(244,114,182,0.2)" stroke-width="2.5" />
+          </g>
+
+          <g id="energyGroup" opacity="0.55">
+            <circle id="halo1" cx="450" cy="430" r="280" fill="rgba(96,165,250,0.05)" stroke="rgba(96,165,250,0.2)" stroke-width="2" />
+            <circle id="halo2" cx="450" cy="430" r="230" fill="none" stroke="rgba(244,114,182,0.18)" stroke-width="2" />
+            <circle id="halo3" cx="450" cy="430" r="190" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
+          </g>
+
+          <g id="characterRoot">
+            <ellipse id="groundShadow" cx="450" cy="1034" rx="170" ry="40" fill="rgba(0,0,0,0.28)" />
+
+            <g id="legsGroup">
+              <g id="leftLegGroup">
+                <rect x="378" y="740" width="54" height="196" rx="28" fill="#101734" />
+                <rect x="382" y="748" width="46" height="106" rx="22" fill="#eef2ff" />
+                <rect x="379" y="840" width="52" height="96" rx="24" fill="#11182f" />
+                <path d="M368 930 Q404 914 446 926 L454 966 Q407 980 360 968 Z" fill="url(#bootGrad)" />
+                <path d="M368 930 Q404 914 446 926" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="5" stroke-linecap="round" />
+              </g>
+
+              <g id="rightLegGroup">
+                <rect x="468" y="740" width="54" height="196" rx="28" fill="#101734" />
+                <rect x="472" y="748" width="46" height="106" rx="22" fill="#eef2ff" />
+                <rect x="469" y="840" width="52" height="96" rx="24" fill="#11182f" />
+                <path d="M454 926 Q500 914 534 930 L542 968 Q495 980 448 966 Z" fill="url(#bootGrad)" />
+                <path d="M454 926 Q500 914 534 930" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="5" stroke-linecap="round" />
+              </g>
+            </g>
+
+            <g id="torsoGroup">
+              <g id="capeBackGroup" opacity="0.95">
+                <path d="M314 535 Q450 474 586 535 L650 768 Q449 856 250 768 Z" fill="rgba(25,36,89,0.35)" />
+              </g>
+
+              <g id="leftArmGroup">
+                <ellipse cx="334" cy="580" rx="44" ry="126" fill="url(#coatGrad)" transform="rotate(10 334 580)" />
+                <ellipse cx="310" cy="736" rx="36" ry="92" fill="#dbe4ff" transform="rotate(-6 310 736)" />
+                <ellipse cx="304" cy="820" rx="28" ry="24" fill="url(#skinGrad)" />
+                <rect x="276" y="686" width="58" height="54" rx="18" fill="url(#accentGrad)" opacity="0.72" />
+              </g>
+
+              <g id="rightArmGroup">
+                <ellipse cx="566" cy="580" rx="44" ry="126" fill="url(#coatGrad)" transform="rotate(-10 566 580)" />
+                <ellipse cx="590" cy="736" rx="36" ry="92" fill="#dbe4ff" transform="rotate(6 590 736)" />
+                <ellipse cx="596" cy="820" rx="28" ry="24" fill="url(#skinGrad)" />
+                <rect x="566" y="686" width="58" height="54" rx="18" fill="url(#accentGrad)" opacity="0.72" />
+              </g>
+
+              <g id="bodyMainGroup">
+                <path d="M346 518 Q450 474 554 518 L596 772 Q451 844 304 772 Z" fill="url(#coatGrad)" />
+                <path d="M392 530 Q450 506 508 530 L532 760 Q451 796 368 760 Z" fill="#1f2d61" />
+                <path d="M372 536 Q450 562 528 536" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="8" stroke-linecap="round" opacity="0.4" />
+                <path d="M336 700 Q451 732 564 700" fill="none" stroke="rgba(96,165,250,0.25)" stroke-width="4" />
+                <path d="M360 542 Q412 602 450 672 Q488 602 540 542" fill="none" stroke="url(#accentGrad)" stroke-width="10" stroke-linecap="round" />
+                <ellipse cx="450" cy="668" rx="20" ry="20" fill="#8b5cf6" opacity="0.88" />
+                <ellipse cx="450" cy="668" rx="9" ry="9" fill="#ffffff" opacity="0.86" />
+              </g>
+
+              <rect x="420" y="476" width="60" height="68" rx="26" fill="url(#skinGrad)" />
+
+              <g id="headGroup">
+                <g id="hairBackGroup">
+                  <ellipse cx="450" cy="344" rx="196" ry="224" fill="url(#hairDark)" />
+                  <path d="M272 318 Q236 560 330 682 Q370 628 370 544 Q354 446 368 368 Z" fill="url(#hairGrad)" opacity="0.95" />
+                  <path d="M628 318 Q664 560 570 682 Q530 628 530 544 Q546 446 532 368 Z" fill="url(#hairGrad)" opacity="0.95" />
+                  <path d="M332 168 L284 86 L382 146 Z" fill="url(#hairGrad)" />
+                  <path d="M568 168 L616 86 L518 146 Z" fill="url(#hairGrad)" />
+                </g>
+
+                <ellipse cx="450" cy="360" rx="146" ry="162" fill="url(#skinGrad)" />
+                <ellipse cx="400" cy="364" rx="18" ry="10" fill="rgba(255,255,255,0.16)" opacity="0.55" />
+                <ellipse cx="500" cy="364" rx="18" ry="10" fill="rgba(255,255,255,0.16)" opacity="0.55" />
+
+                <g id="leftBlushGroup" opacity="0.18">
+                  <ellipse cx="344" cy="416" rx="34" ry="18" fill="#ff86b7" />
+                </g>
+                <g id="rightBlushGroup" opacity="0.18">
+                  <ellipse cx="556" cy="416" rx="34" ry="18" fill="#ff86b7" />
+                </g>
+
+                <g id="browsGroup">
+                  <g id="leftBrowGroup">
+                    <rect x="348" y="290" width="86" height="14" rx="8" fill="#213274" />
+                  </g>
+                  <g id="rightBrowGroup">
+                    <rect x="466" y="290" width="86" height="14" rx="8" fill="#213274" />
+                  </g>
+                </g>
+
+                <g id="leftEyeGroup">
+                  <ellipse cx="392" cy="362" rx="42" ry="28" fill="#ffffff" />
+                  <ellipse cx="392" cy="350" rx="42" ry="12" fill="rgba(255,255,255,0.8)" opacity="0.55" />
+                  <g clip-path="url(#leftEyeClip)">
+                    <circle id="leftIris" cx="392" cy="364" r="20" fill="url(#eyeGrad)" />
+                    <circle id="leftPupil" cx="392" cy="364" r="9" fill="#091122" />
+                    <circle id="leftCatch" cx="398" cy="356" r="5" fill="rgba(255,255,255,0.95)" />
+                  </g>
+                  <path d="M350 362 Q392 324 434 362" fill="none" stroke="#18254f" stroke-width="8" stroke-linecap="round" />
+                  <path id="leftLowerLash" d="M354 374 Q392 392 430 374" fill="none" stroke="rgba(24,37,79,0.45)" stroke-width="3.5" stroke-linecap="round" />
+                </g>
+
+                <g id="rightEyeGroup">
+                  <ellipse cx="508" cy="362" rx="42" ry="28" fill="#ffffff" />
+                  <ellipse cx="508" cy="350" rx="42" ry="12" fill="rgba(255,255,255,0.8)" opacity="0.55" />
+                  <g clip-path="url(#rightEyeClip)">
+                    <circle id="rightIris" cx="508" cy="364" r="20" fill="url(#eyeGrad)" />
+                    <circle id="rightPupil" cx="508" cy="364" r="9" fill="#091122" />
+                    <circle id="rightCatch" cx="514" cy="356" r="5" fill="rgba(255,255,255,0.95)" />
+                  </g>
+                  <path d="M466 362 Q508 324 550 362" fill="none" stroke="#18254f" stroke-width="8" stroke-linecap="round" />
+                  <path id="rightLowerLash" d="M470 374 Q508 392 546 374" fill="none" stroke="rgba(24,37,79,0.45)" stroke-width="3.5" stroke-linecap="round" />
+                </g>
+
+                <path id="noseMark" d="M450 384 Q444 404 450 408" fill="none" stroke="rgba(201,129,129,0.45)" stroke-width="4" stroke-linecap="round" />
+
+                <g id="mouthGroup">
+                  <ellipse id="mouthOpen" cx="450" cy="442" rx="18" ry="8" fill="#63213f" opacity="0.3" />
+                  <ellipse id="tongue" cx="450" cy="448" rx="11" ry="5" fill="#ff8eb2" opacity="0.2" />
+                  <path id="mouthLine" d="M428 440 Q450 450 472 440" fill="none" stroke="#7a3155" stroke-width="8" stroke-linecap="round" />
+                </g>
+
+                <g id="hairFrontGroup">
+                  <path d="M304 256 Q450 110 596 256 Q572 220 548 204 Q512 178 480 176 Q462 220 450 246 Q438 220 420 176 Q388 178 352 204 Q328 220 304 256 Z" fill="url(#hairGrad)" />
+                  <path id="leftBangGroup" d="M358 190 Q354 326 414 390 Q410 276 432 170 Z" fill="url(#hairDark)" opacity="0.95" />
+                  <path id="centerBangGroup" d="M430 170 Q418 306 450 372 Q482 306 470 170 Z" fill="url(#hairDark)" opacity="0.96" />
+                  <path id="rightBangGroup" d="M542 190 Q546 326 486 390 Q490 276 468 170 Z" fill="url(#hairDark)" opacity="0.95" />
+                  <path d="M300 248 Q350 214 404 224" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="7" stroke-linecap="round" />
+                  <path d="M500 224 Q552 214 600 248" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="7" stroke-linecap="round" />
+                </g>
+
+                <g id="headAccessoryGroup">
+                  <circle cx="326" cy="214" r="16" fill="#f8fafc" opacity="0.8" />
+                  <circle cx="574" cy="214" r="16" fill="#f8fafc" opacity="0.8" />
+                  <circle cx="326" cy="214" r="8" fill="#ec4899" opacity="0.9" />
+                  <circle cx="574" cy="214" r="8" fill="#8b5cf6" opacity="0.9" />
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
     </div>
 
-    <div class="floor-grid"></div>
+    <div class="preview">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="label">Caméra utilisateur</div>
+    </div>
   </div>
 
   <script type="module">
     import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest";
 
     const video = document.getElementById("video");
-    const cube = document.getElementById("cube");
-    const statusText = document.getElementById("statusText");
+    const canvas = document.getElementById("fxCanvas");
+    const ctx = canvas.getContext("2d");
+
     const statusDot = document.getElementById("statusDot");
-    const root = document.documentElement;
+    const statusStrong = document.getElementById("statusStrong");
+    const statusText = document.getElementById("statusText");
+    const emotionChip = document.getElementById("emotionChip");
+    const modeChip = document.getElementById("modeChip");
+
+    const trackingBar = document.getElementById("trackingBar");
+    const trackingValue = document.getElementById("trackingValue");
+    const smileBar = document.getElementById("smileBar");
+    const smileValue = document.getElementById("smileValue");
+    const jawBar = document.getElementById("jawBar");
+    const jawValue = document.getElementById("jawValue");
+
+    const avatarGlow = document.getElementById("avatarGlow");
+    const platform = document.getElementById("platform");
+
+    const headGroup = document.getElementById("headGroup");
+    const torsoGroup = document.getElementById("torsoGroup");
+    const legsGroup = document.getElementById("legsGroup");
+    const leftArmGroup = document.getElementById("leftArmGroup");
+    const rightArmGroup = document.getElementById("rightArmGroup");
+    const leftLegGroup = document.getElementById("leftLegGroup");
+    const rightLegGroup = document.getElementById("rightLegGroup");
+    const hairBackGroup = document.getElementById("hairBackGroup");
+    const hairFrontGroup = document.getElementById("hairFrontGroup");
+    const leftEyeGroup = document.getElementById("leftEyeGroup");
+    const rightEyeGroup = document.getElementById("rightEyeGroup");
+    const leftBrowGroup = document.getElementById("leftBrowGroup");
+    const rightBrowGroup = document.getElementById("rightBrowGroup");
+    const leftBangGroup = document.getElementById("leftBangGroup");
+    const centerBangGroup = document.getElementById("centerBangGroup");
+    const rightBangGroup = document.getElementById("rightBangGroup");
+    const leftBlushGroup = document.getElementById("leftBlushGroup");
+    const rightBlushGroup = document.getElementById("rightBlushGroup");
+    const mouthOpen = document.getElementById("mouthOpen");
+    const tongue = document.getElementById("tongue");
+    const mouthLine = document.getElementById("mouthLine");
+    const leftIris = document.getElementById("leftIris");
+    const rightIris = document.getElementById("rightIris");
+    const leftPupil = document.getElementById("leftPupil");
+    const rightPupil = document.getElementById("rightPupil");
+    const leftCatch = document.getElementById("leftCatch");
+    const rightCatch = document.getElementById("rightCatch");
+    const ring1 = document.getElementById("ring1");
+    const ring2 = document.getElementById("ring2");
+    const ring3 = document.getElementById("ring3");
+    const halo1 = document.getElementById("halo1");
+    const halo2 = document.getElementById("halo2");
+    const halo3 = document.getElementById("halo3");
+    const groundShadow = document.getElementById("groundShadow");
 
     let faceLandmarker = null;
     let lastVideoTime = -1;
@@ -495,29 +611,48 @@
     const target = {
       leftEye: 1,
       rightEye: 1,
-      jaw: 0.06,
+      jaw: 0.04,
       smile: 0.08,
-      brow: 0,
+      brow: 0.04,
       lookX: 0,
       lookY: 0,
       headX: 0,
       headY: 0,
-      tracking: 0
+      tracking: 0,
+      excitement: 0,
+      surprise: 0
     };
 
     const current = { ...target };
+
+    const particles = Array.from({ length: 78 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: Math.random() * 2.4 + 0.6,
+      speed: Math.random() * 0.00045 + 0.00008,
+      drift: (Math.random() - 0.5) * 0.00012,
+      alpha: Math.random() * 0.5 + 0.25,
+      hue: Math.random() > 0.5 ? 205 : 325
+    }));
 
     function clamp(value, min, max) {
       return Math.min(max, Math.max(min, value));
     }
 
-    function smooth(key, amount = 0.18) {
+    function easeKey(key, amount) {
       current[key] += (target[key] - current[key]) * amount;
     }
 
-    function setStatus(text, active = false) {
+    function setStatus(title, text, active = false) {
+      statusStrong.textContent = title;
       statusText.textContent = text;
       statusDot.classList.toggle("active", active);
+    }
+
+    function setBar(element, label, value) {
+      const percent = Math.round(clamp(value, 0, 1) * 100);
+      element.style.width = `${percent}%`;
+      label.textContent = `${percent}%`;
     }
 
     function mapBlendshapes(categories) {
@@ -532,26 +667,47 @@
       return map.get(name) ?? 0;
     }
 
-    function resetTargetToIdle() {
+    function resetTarget() {
       target.leftEye = 1;
       target.rightEye = 1;
-      target.jaw = 0.05;
+      target.jaw = 0.04;
       target.smile = 0.08;
-      target.brow = 0;
+      target.brow = 0.04;
       target.lookX = 0;
       target.lookY = 0;
       target.headX = 0;
       target.headY = 0;
       target.tracking = 0;
+      target.excitement = 0;
+      target.surprise = 0;
+      emotionChip.textContent = "Émotion : attente";
+      modeChip.textContent = "Mode : tracking";
     }
 
-    function updateAvatar(result) {
+    function scaleAround(cx, cy, sx, sy) {
+      return `translate(${cx} ${cy}) scale(${sx} ${sy}) translate(${-cx} ${-cy})`;
+    }
+
+    function rotateAround(cx, cy, degrees, tx = 0, ty = 0) {
+      return `translate(${tx} ${ty}) rotate(${degrees} ${cx} ${cy})`;
+    }
+
+    function pickEmotion({ smile, jaw, surprise, blinkAvg, tracking }) {
+      if (tracking < 0.25) return "Recherche";
+      if (surprise > 0.58) return "Surprise";
+      if (smile > 0.42) return "Happy";
+      if (blinkAvg > 0.75) return "Blink";
+      if (jaw > 0.28) return "Parle";
+      return "Calme";
+    }
+
+    function updateTracking(result) {
       const landmarks = result?.faceLandmarks?.[0];
       const blendshapes = result?.faceBlendshapes?.[0]?.categories;
 
       if (!landmarks || !blendshapes) {
-        resetTargetToIdle();
-        setStatus("Aucun visage détecté…", false);
+        resetTarget();
+        setStatus("Aucun visage détecté", "Place ton visage face à la caméra pour synchroniser l’avatar.", false);
         return;
       }
 
@@ -562,19 +718,17 @@
       const jawOpen = score(bs, "jawOpen");
       const smile = (score(bs, "mouthSmileLeft") + score(bs, "mouthSmileRight")) / 2;
       const browLift = clamp(
-        score(bs, "browInnerUp") + ((score(bs, "browOuterUpLeft") + score(bs, "browOuterUpRight")) * 0.5) - ((score(bs, "browDownLeft") + score(bs, "browDownRight")) * 0.35),
+        score(bs, "browInnerUp") + ((score(bs, "browOuterUpLeft") + score(bs, "browOuterUpRight")) * 0.48) - ((score(bs, "browDownLeft") + score(bs, "browDownRight")) * 0.35),
         0,
         1
       );
-
       const lookX = clamp(
-        ((score(bs, "eyeLookOutLeft") - score(bs, "eyeLookInLeft")) + (score(bs, "eyeLookInRight") - score(bs, "eyeLookOutRight"))) * 1.3,
+        ((score(bs, "eyeLookOutLeft") - score(bs, "eyeLookInLeft")) + (score(bs, "eyeLookInRight") - score(bs, "eyeLookOutRight"))) * 1.35,
         -1,
         1
       );
-
       const lookY = clamp(
-        ((score(bs, "eyeLookUpLeft") + score(bs, "eyeLookUpRight")) - (score(bs, "eyeLookDownLeft") + score(bs, "eyeLookDownRight"))) * 1.1,
+        ((score(bs, "eyeLookUpLeft") + score(bs, "eyeLookUpRight")) - (score(bs, "eyeLookDownLeft") + score(bs, "eyeLookDownRight"))) * 1.2,
         -1,
         1
       );
@@ -593,13 +747,13 @@
 
       const eyeLineY = (leftEyeCorner.y + rightEyeCorner.y) / 2;
       const mouthLineY = (upperLip.y + lowerLip.y) / 2;
-      const centerY = (eyeLineY + mouthLineY) / 2;
-      const faceHeightRef = Math.max(0.001, mouthLineY - eyeLineY);
-      const pitch = clamp(((nose.y - centerY) / faceHeightRef) * 2.6, -1, 1);
+      const verticalRef = Math.max(0.001, mouthLineY - eyeLineY);
+      const faceCenterY = (eyeLineY + mouthLineY) / 2;
+      const pitch = clamp(((nose.y - faceCenterY) / verticalRef) * 2.55, -1, 1);
 
-      target.leftEye = clamp(1 - leftBlink * 1.4, 0, 1);
-      target.rightEye = clamp(1 - rightBlink * 1.4, 0, 1);
-      target.jaw = clamp(jawOpen * 1.25, 0, 1);
+      target.leftEye = clamp(1 - leftBlink * 1.4, 0.04, 1);
+      target.rightEye = clamp(1 - rightBlink * 1.4, 0.04, 1);
+      target.jaw = clamp(jawOpen * 1.3, 0, 1);
       target.smile = clamp(smile * 1.4, 0, 1);
       target.brow = browLift;
       target.lookX = lookX;
@@ -607,44 +761,194 @@
       target.headX = yaw;
       target.headY = pitch;
       target.tracking = 1;
+      target.surprise = clamp(jawOpen * 0.7 + browLift * 0.4, 0, 1);
+      target.excitement = clamp(smile * 0.7 + jawOpen * 0.35 + browLift * 0.25, 0, 1);
 
-      setStatus("Visage détecté : le cube te suit.", true);
+      const blinkAvg = (leftBlink + rightBlink) / 2;
+      const emotion = pickEmotion({
+        smile: target.smile,
+        jaw: target.jaw,
+        surprise: target.surprise,
+        blinkAvg,
+        tracking: target.tracking
+      });
+
+      emotionChip.textContent = `Émotion : ${emotion}`;
+      modeChip.textContent = target.tracking > 0.6 ? "Mode : synchronisé" : "Mode : partiel";
+      setStatus("Avatar synchronisé", "Cligne, souris, ouvre la bouche ou regarde ailleurs pour voir toutes les réactions.", true);
     }
 
-    function renderCube() {
-      smooth("leftEye", 0.28);
-      smooth("rightEye", 0.28);
-      smooth("jaw", 0.2);
-      smooth("smile", 0.18);
-      smooth("brow", 0.16);
-      smooth("lookX", 0.2);
-      smooth("lookY", 0.2);
-      smooth("headX", 0.14);
-      smooth("headY", 0.14);
-      smooth("tracking", 0.1);
+    function updateMeters() {
+      setBar(trackingBar, trackingValue, current.tracking);
+      setBar(smileBar, smileValue, current.smile);
+      setBar(jawBar, jawValue, current.jaw);
+    }
 
-      root.style.setProperty("--left-eye-open", (0.06 + current.leftEye * 0.94).toFixed(3));
-      root.style.setProperty("--right-eye-open", (0.06 + current.rightEye * 0.94).toFixed(3));
-      root.style.setProperty("--jaw-open", current.jaw.toFixed(3));
-      root.style.setProperty("--smile", current.smile.toFixed(3));
-      root.style.setProperty("--brow-lift", current.brow.toFixed(3));
-      root.style.setProperty("--look-x", current.lookX.toFixed(3));
-      root.style.setProperty("--look-y", current.lookY.toFixed(3));
-      root.style.setProperty("--head-x", current.headX.toFixed(3));
-      root.style.setProperty("--head-y", current.headY.toFixed(3));
-      root.style.setProperty("--tracking", current.tracking.toFixed(3));
+    function drawFx(time) {
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
 
-      const rotateY = current.headX * 18;
-      const rotateX = -8 - current.headY * 14;
-      const rotateZ = current.lookX * 1.8;
-      const scale = 1 + current.tracking * 0.02;
+      const pulse = 0.5 + Math.sin(time * 0.0019) * 0.5;
+      const glowBoost = current.excitement * 0.9 + current.tracking * 0.3;
 
-      cube.style.transform = `translateY(${Math.sin(Date.now() / 540) * -6}px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+      const radial = ctx.createRadialGradient(width * 0.5, height * 0.44, 0, width * 0.5, height * 0.44, Math.min(width, height) * 0.42);
+      radial.addColorStop(0, `rgba(96,165,250,${0.06 + glowBoost * 0.06})`);
+      radial.addColorStop(0.45, `rgba(129,140,248,${0.03 + glowBoost * 0.04})`);
+      radial.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = radial;
+      ctx.fillRect(0, 0, width, height);
+
+      for (const p of particles) {
+        p.y -= p.speed * (1 + current.excitement * 1.8) * height;
+        p.x += p.drift * width * (1 + current.headX * 0.25);
+
+        if (p.y < -0.03) {
+          p.y = 1.03;
+          p.x = Math.random();
+        }
+        if (p.x < -0.02) p.x = 1.02;
+        if (p.x > 1.02) p.x = -0.02;
+
+        const x = p.x * width;
+        const y = p.y * height;
+        const size = p.size * (1 + current.excitement * 0.5 + pulse * 0.06);
+        ctx.beginPath();
+        ctx.fillStyle = `hsla(${p.hue}, 100%, 78%, ${p.alpha * (0.6 + current.tracking * 0.55)})`;
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const orbCount = 8;
+      const orbRadius = Math.min(width, height) * 0.19;
+      for (let i = 0; i < orbCount; i++) {
+        const angle = time * 0.00055 * (0.8 + current.tracking) + (Math.PI * 2 * i) / orbCount;
+        const x = width * 0.5 + Math.cos(angle) * (orbRadius + Math.sin(time * 0.001 + i) * 18);
+        const y = height * 0.46 + Math.sin(angle * 1.35) * (orbRadius * 0.36);
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(${i % 2 ? "244,114,182" : "96,165,250"}, ${0.06 + current.tracking * 0.18})`;
+        ctx.arc(x, y, 4 + current.excitement * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function animateAvatar(time) {
+      easeKey("leftEye", 0.3);
+      easeKey("rightEye", 0.3);
+      easeKey("jaw", 0.22);
+      easeKey("smile", 0.18);
+      easeKey("brow", 0.16);
+      easeKey("lookX", 0.18);
+      easeKey("lookY", 0.18);
+      easeKey("headX", 0.14);
+      easeKey("headY", 0.14);
+      easeKey("tracking", 0.1);
+      easeKey("excitement", 0.14);
+      easeKey("surprise", 0.18);
+
+      const t = time * 0.001;
+      const idle = Math.sin(t * 2.2) * 6;
+      const idleSmall = Math.sin(t * 3.1) * 2;
+      const headRot = current.headX * 11 + idleSmall * 0.55;
+      const headRise = -current.headY * 7 + Math.sin(t * 2.4) * 5;
+      const torsoRot = current.headX * 4.5 + Math.sin(t * 2.2) * 1.8;
+      const torsoShiftX = current.headX * 10;
+      const torsoShiftY = Math.sin(t * 2.2) * 5 + current.tracking * -4;
+      const hairSway = current.headX * 12 + Math.sin(t * 2.8) * (4 + current.excitement * 3);
+      const ringPulse = 1 + current.tracking * 0.06 + Math.sin(t * 3.1) * 0.01;
+      const glowScale = 1 + current.excitement * 0.18 + Math.sin(t * 2.1) * 0.02;
+
+      torsoGroup.setAttribute("transform", `${rotateAround(450, 630, torsoRot, torsoShiftX, torsoShiftY)}`);
+      legsGroup.setAttribute("transform", `${rotateAround(450, 860, current.headX * 1.6, 0, Math.sin(t * 2.2) * 3)}`);
+      headGroup.setAttribute("transform", `${rotateAround(450, 360, headRot, current.headX * 10, headRise)}`);
+      leftArmGroup.setAttribute("transform", `${rotateAround(336, 560, -14 - current.headX * 10 - current.smile * 8 + Math.sin(t * 2.1) * 5, -current.headX * 4, Math.sin(t * 2.2) * 2)}`);
+      rightArmGroup.setAttribute("transform", `${rotateAround(564, 560, 14 - current.headX * 10 + current.smile * 8 - Math.sin(t * 2.1) * 5, -current.headX * 4, Math.sin(t * 2.2) * 2)}`);
+      leftLegGroup.setAttribute("transform", `${rotateAround(406, 840, Math.sin(t * 2.2) * 1.2, 0, 0)}`);
+      rightLegGroup.setAttribute("transform", `${rotateAround(494, 840, -Math.sin(t * 2.2) * 1.2, 0, 0)}`);
+      hairBackGroup.setAttribute("transform", `${rotateAround(450, 340, current.headX * 2.5, 0, Math.sin(t * 2) * 2)}`);
+      hairFrontGroup.setAttribute("transform", `${rotateAround(450, 230, current.headX * 1.6, 0, 0)}`);
+      leftBangGroup.setAttribute("transform", `${rotateAround(394, 260, hairSway * 0.75, 0, Math.sin(t * 4) * 3)}`);
+      centerBangGroup.setAttribute("transform", `${rotateAround(450, 250, Math.sin(t * 3.2) * 2 + current.headX * 1.2, 0, Math.sin(t * 4.5) * 2)}`);
+      rightBangGroup.setAttribute("transform", `${rotateAround(506, 260, hairSway * 0.75, 0, Math.sin(t * 4 + 1.2) * 3)}`);
+
+      leftEyeGroup.setAttribute("transform", scaleAround(392, 362, 1, current.leftEye));
+      rightEyeGroup.setAttribute("transform", scaleAround(508, 362, 1, current.rightEye));
+
+      const pupilX = current.lookX * 11;
+      const pupilY = -current.lookY * 8;
+      leftIris.setAttribute("cx", (392 + pupilX).toFixed(2));
+      leftIris.setAttribute("cy", (364 + pupilY).toFixed(2));
+      leftPupil.setAttribute("cx", (392 + pupilX).toFixed(2));
+      leftPupil.setAttribute("cy", (364 + pupilY).toFixed(2));
+      leftCatch.setAttribute("cx", (398 + pupilX * 0.75).toFixed(2));
+      leftCatch.setAttribute("cy", (356 + pupilY * 0.75).toFixed(2));
+
+      rightIris.setAttribute("cx", (508 + pupilX).toFixed(2));
+      rightIris.setAttribute("cy", (364 + pupilY).toFixed(2));
+      rightPupil.setAttribute("cx", (508 + pupilX).toFixed(2));
+      rightPupil.setAttribute("cy", (364 + pupilY).toFixed(2));
+      rightCatch.setAttribute("cx", (514 + pupilX * 0.75).toFixed(2));
+      rightCatch.setAttribute("cy", (356 + pupilY * 0.75).toFixed(2));
+
+      const browLiftPx = current.brow * 24 + current.surprise * 10;
+      leftBrowGroup.setAttribute("transform", `${rotateAround(391, 297, -6 - current.headX * 6, 0, -browLiftPx)}`);
+      rightBrowGroup.setAttribute("transform", `${rotateAround(509, 297, 6 - current.headX * 6, 0, -browLiftPx)}`);
+
+      const mouthWidth = 18 + current.smile * 28 + current.jaw * 12;
+      const mouthCurve = 4 + current.smile * 18 + current.jaw * 10;
+      const mouthOpenRx = 14 + current.jaw * 22 + current.surprise * 8;
+      const mouthOpenRy = 3 + current.jaw * 22 + current.surprise * 12;
+      const mouthY = 440 + current.surprise * 2;
+
+      mouthLine.setAttribute(
+        "d",
+        `M ${450 - mouthWidth} ${mouthY} Q 450 ${mouthY + mouthCurve} ${450 + mouthWidth} ${mouthY}`
+      );
+      mouthOpen.setAttribute("cx", "450");
+      mouthOpen.setAttribute("cy", (445 + current.jaw * 2).toFixed(2));
+      mouthOpen.setAttribute("rx", mouthOpenRx.toFixed(2));
+      mouthOpen.setAttribute("ry", mouthOpenRy.toFixed(2));
+      mouthOpen.setAttribute("opacity", clamp(0.15 + current.jaw * 0.82, 0.15, 0.95).toFixed(2));
+      tongue.setAttribute("cx", "450");
+      tongue.setAttribute("cy", (451 + current.jaw * 4).toFixed(2));
+      tongue.setAttribute("rx", (8 + current.jaw * 12).toFixed(2));
+      tongue.setAttribute("ry", (3 + current.jaw * 9).toFixed(2));
+      tongue.setAttribute("opacity", clamp(current.jaw * 1.2, 0, 0.9).toFixed(2));
+
+      const blushOpacity = 0.16 + current.smile * 0.72;
+      leftBlushGroup.setAttribute("opacity", blushOpacity.toFixed(2));
+      rightBlushGroup.setAttribute("opacity", blushOpacity.toFixed(2));
+
+      const haloOpacity = 0.25 + current.tracking * 0.42 + current.excitement * 0.2;
+      halo1.setAttribute("transform", `${scaleAround(450, 430, glowScale, glowScale)}`);
+      halo2.setAttribute("transform", `${scaleAround(450, 430, 1 + current.tracking * 0.08, 1 + current.tracking * 0.08)}`);
+      halo3.setAttribute("transform", `${scaleAround(450, 430, 1 + current.excitement * 0.05, 1 + current.excitement * 0.05)}`);
+      halo1.setAttribute("opacity", haloOpacity.toFixed(2));
+      halo2.setAttribute("opacity", (0.16 + current.tracking * 0.3).toFixed(2));
+      halo3.setAttribute("opacity", (0.12 + current.tracking * 0.22).toFixed(2));
+
+      ring1.setAttribute("transform", `${scaleAround(450, 602, ringPulse, ringPulse)}`);
+      ring2.setAttribute("transform", `${scaleAround(450, 602, 1 + current.tracking * 0.04, 1 + current.tracking * 0.04)}`);
+      ring3.setAttribute("transform", `${scaleAround(450, 602, 1 + current.excitement * 0.05, 1 + current.excitement * 0.05)}`);
+      ring1.setAttribute("opacity", (0.22 + current.tracking * 0.48).toFixed(2));
+      ring2.setAttribute("opacity", (0.16 + current.tracking * 0.32).toFixed(2));
+      ring3.setAttribute("opacity", (0.14 + current.excitement * 0.28).toFixed(2));
+
+      groundShadow.setAttribute("rx", (170 + current.tracking * 20 - Math.abs(current.headY) * 8).toFixed(2));
+      groundShadow.setAttribute("ry", (40 + current.tracking * 4).toFixed(2));
+      groundShadow.setAttribute("opacity", (0.18 + current.tracking * 0.24).toFixed(2));
+
+      avatarGlow.style.opacity = String(0.52 + current.tracking * 0.34 + current.excitement * 0.15);
+      avatarGlow.style.transform = `translateY(-8%) scale(${(1 + current.tracking * 0.05 + current.excitement * 0.05).toFixed(3)})`;
+      platform.style.transform = `scale(${(1 + current.tracking * 0.02).toFixed(3)})`;
+
+      updateMeters();
+      drawFx(time);
     }
 
     async function setupCamera() {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error("La caméra du navigateur a besoin d'un contexte sécurisé (HTTPS ou localhost).");
+        throw new Error("La caméra a besoin d'un contexte sécurisé : localhost ou HTTPS.");
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -660,7 +964,7 @@
       await video.play();
     }
 
-    async function setupLandmarker() {
+    async function setupTracker() {
       const vision = await FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
       );
@@ -676,35 +980,48 @@
       });
     }
 
-    function detectLoop() {
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function tick(time) {
       if (faceLandmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
         const result = faceLandmarker.detectForVideo(video, performance.now());
-        updateAvatar(result);
+        updateTracking(result);
         lastVideoTime = video.currentTime;
       }
 
-      renderCube();
-      requestAnimationFrame(detectLoop);
+      animateAvatar(time);
+      requestAnimationFrame(tick);
     }
 
     async function init() {
-      setStatus("Demande d'accès à la caméra…", false);
+      resizeCanvas();
+      resetTarget();
+      animateAvatar(0);
+      setStatus("Demande caméra", "Autorise l’accès caméra pour démarrer le personnage anime synchronisé.", false);
 
       try {
         await setupCamera();
-        setStatus("Chargement de la détection faciale…", false);
-        await setupLandmarker();
-        setStatus("Prêt. Regarde la caméra.", true);
-        detectLoop();
+        setStatus("Chargement du modèle", "Le tracker facial est en train de se préparer.", false);
+        await setupTracker();
+        setStatus("Prêt", "Le personnage attend ton visage pour se synchroniser.", true);
+        requestAnimationFrame(tick);
       } catch (error) {
         console.error(error);
-        resetTargetToIdle();
-        renderCube();
-        const message = error instanceof Error ? error.message : "Impossible d'initialiser la caméra ou la détection faciale.";
-        setStatus(message, false);
+        resetTarget();
+        animateAvatar(0);
+        const message = error instanceof Error ? error.message : "Impossible d’initialiser la caméra ou le tracking facial.";
+        setStatus("Erreur", message, false);
       }
     }
 
+    window.addEventListener("resize", resizeCanvas);
     init();
   </script>
 </body>
